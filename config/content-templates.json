@@ -1,0 +1,24 @@
+{
+  "templates": {
+    "comparison": {
+      "structure": "comparison",
+      "sections": ["intro", "comparison_table", "detailed_analysis", "recommendation", "faq"],
+      "schema_types": ["FAQPage"]
+    },
+    "faq": {
+      "structure": "faq",
+      "sections": ["intro", "faq_list", "related_products"],
+      "schema_types": ["FAQPage"]
+    },
+    "guide": {
+      "structure": "how_to",
+      "sections": ["intro", "steps", "tips", "product_recommendations", "faq"],
+      "schema_types": ["HowTo", "FAQPage"]
+    },
+    "listicle": {
+      "structure": "listicle",
+      "sections": ["intro", "ranked_list", "conclusion", "faq"],
+      "schema_types": ["FAQPage"]
+    }
+  }
+}

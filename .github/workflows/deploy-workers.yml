@@ -1,0 +1,36 @@
+name: Deploy Cloudflare Workers
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'workers/**'
+      - 'config/redirect-rules.json'
+      - 'config/ab-splits.json'
+      - 'config/ai-referral-patterns.json'
+      - 'config/cro-variants.json'
+  workflow_dispatch:
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Install wrangler
+        run: npm install -g wrangler
+      - name: Deploy workers
+        run: python scripts/deploy-workers.py
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "deploy: Cloudflare Workers update"
+          file_pattern: "data/deployments/*.json"

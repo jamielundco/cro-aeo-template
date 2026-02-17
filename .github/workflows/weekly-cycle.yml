@@ -1,0 +1,270 @@
+name: Weekly CRO/AEO Cycle
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'  # Monday 06:00 UTC
+  workflow_dispatch:
+
+env:
+  GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID }}
+  GA4_SERVICE_ACCOUNT_JSON: ${{ secrets.GA4_SERVICE_ACCOUNT_JSON }}
+  GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+  GSC_SITE_URL: ${{ secrets.GSC_SITE_URL }}
+  BING_WMT_API_KEY: ${{ secrets.BING_WMT_API_KEY }}
+  SHOPIFY_STORE_URL: ${{ secrets.SHOPIFY_STORE_URL }}
+  SHOPIFY_ADMIN_API_TOKEN: ${{ secrets.SHOPIFY_ADMIN_API_TOKEN }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+  INDEXNOW_API_KEY: ${{ secrets.INDEXNOW_API_KEY }}
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Stage 1: Data Collection (parallel)
+  # ---------------------------------------------------------------------------
+  collect-ga4:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Collect GA4 data
+        run: python scripts/collect-ga4.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ga4-data
+          path: data/snapshots/
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "data: GA4 weekly snapshot"
+          file_pattern: "data/snapshots/*.json"
+
+  collect-gsc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Collect GSC data
+        run: python scripts/collect-gsc.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gsc-data
+          path: data/snapshots/
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "data: GSC weekly snapshot"
+          file_pattern: "data/snapshots/*.json"
+
+  collect-bing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Collect Bing Webmaster Tools data
+        if: env.BING_WMT_API_KEY != ''
+        run: python scripts/collect-bing-wmt.py
+      - uses: actions/upload-artifact@v4
+        if: env.BING_WMT_API_KEY != ''
+        with:
+          name: bing-data
+          path: data/snapshots/
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        if: env.BING_WMT_API_KEY != ''
+        with:
+          commit_message: "data: Bing WMT weekly snapshot"
+          file_pattern: "data/snapshots/*.json"
+
+  import-bing-ai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Import Bing AI / Copilot referral data
+        run: python scripts/import-bing-ai.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bing-ai-data
+          path: data/snapshots/
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "data: Bing AI referral import"
+          file_pattern: "data/snapshots/*.json"
+
+  # ---------------------------------------------------------------------------
+  # Stage 2: Analysis (needs all data collection)
+  # ---------------------------------------------------------------------------
+  analyze:
+    needs: [collect-ga4, collect-gsc, collect-bing, import-bing-ai]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          path: data/snapshots/
+          merge-multiple: true
+      - name: Analyze GSC gaps
+        run: python scripts/analyze-gsc-gaps.py
+      - name: Analyze Bing AI gaps
+        run: |
+          if [ -f data/snapshots/*bing-ai*.json ]; then
+            python scripts/analyze-bing-ai-gaps.py
+          else
+            echo "No Bing AI data found — skipping"
+          fi
+      - name: Run decision engine
+        run: python scripts/decision-engine.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: analysis-output
+          path: |
+            data/reports/
+            data/decisions/
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "analysis: weekly gap analysis and decisions"
+          file_pattern: "data/reports/*.json data/decisions/*.json"
+
+  # ---------------------------------------------------------------------------
+  # Stage 3: CRO Execution (needs analysis)
+  # ---------------------------------------------------------------------------
+  cro-execute:
+    needs: [analyze]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: analysis-output
+          path: data/
+      - name: Deploy metafield changes
+        run: python scripts/deploy-metafields.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cro-output
+          path: data/deployments/
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "cro: deploy metafield experiments"
+          file_pattern: "data/deployments/*.json data/experiments/*.json"
+
+  # ---------------------------------------------------------------------------
+  # Stage 4: Content + AEO (needs CRO)
+  # ---------------------------------------------------------------------------
+  content-aeo:
+    needs: [cro-execute]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: analysis-output
+          path: data/
+      - name: Snapshot existing pages
+        run: python scripts/snapshot-pages.py
+      - name: Execute content briefs
+        run: python scripts/execute-content-briefs.py
+      - name: Update llms.txt
+        run: python scripts/update-llms-txt.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: content-output
+          path: |
+            data/content/
+            llms.txt
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "content: new pages and llms.txt update"
+          file_pattern: "data/content/*.json llms.txt"
+
+  # ---------------------------------------------------------------------------
+  # Stage 5: Deploy + Index (needs content)
+  # ---------------------------------------------------------------------------
+  deploy-index:
+    needs: [content-aeo]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          path: data/
+          merge-multiple: true
+      - name: Deploy workers
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: python scripts/deploy-workers.py
+      - name: Notify IndexNow
+        if: env.INDEXNOW_API_KEY != ''
+        run: python scripts/notify-indexnow.py --from-manifest data/deployments/deploy-manifest.json
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "deploy: workers and indexing notifications"
+          file_pattern: "data/deployments/*.json"
+
+  # ---------------------------------------------------------------------------
+  # Stage 6: Summary Notification (always runs)
+  # ---------------------------------------------------------------------------
+  summary:
+    needs: [collect-ga4, collect-gsc, collect-bing, import-bing-ai, analyze, cro-execute, content-aeo, deploy-index]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          path: data/
+          merge-multiple: true
+      - name: Generate weekly summary
+        run: python scripts/generate-weekly-summary.py
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "report: weekly cycle summary"
+          file_pattern: "data/reports/*.json data/reports/*.md"

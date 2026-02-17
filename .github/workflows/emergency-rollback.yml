@@ -1,0 +1,60 @@
+name: Emergency Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      experiment_id:
+        description: 'Experiment ID to roll back (optional — rolls back all if omitted)'
+        required: false
+        type: string
+      url:
+        description: 'Specific URL to roll back (optional)'
+        required: false
+        type: string
+      since_date:
+        description: 'Roll back all changes since this date, YYYY-MM-DD (optional)'
+        required: false
+        type: string
+
+env:
+  GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID }}
+  GA4_SERVICE_ACCOUNT_JSON: ${{ secrets.GA4_SERVICE_ACCOUNT_JSON }}
+  SHOPIFY_STORE_URL: ${{ secrets.SHOPIFY_STORE_URL }}
+  SHOPIFY_ADMIN_API_TOKEN: ${{ secrets.SHOPIFY_ADMIN_API_TOKEN }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Build rollback command
+        id: cmd
+        run: |
+          CMD="python scripts/emergency-rollback.py"
+          if [ -n "${{ inputs.experiment_id }}" ]; then
+            CMD="${CMD} --experiment-id ${{ inputs.experiment_id }}"
+          fi
+          if [ -n "${{ inputs.url }}" ]; then
+            CMD="${CMD} --url '${{ inputs.url }}'"
+          fi
+          if [ -n "${{ inputs.since_date }}" ]; then
+            CMD="${CMD} --since ${{ inputs.since_date }}"
+          fi
+          echo "rollback_cmd=${CMD}" >> "$GITHUB_OUTPUT"
+
+      - name: Execute emergency rollback
+        run: ${{ steps.cmd.outputs.rollback_cmd }}
+
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "rollback: emergency rollback executed"
+          file_pattern: "data/experiments/*.json data/deployments/*.json data/rollbacks/*.json"

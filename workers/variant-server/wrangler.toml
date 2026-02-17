@@ -1,0 +1,15 @@
+name = "cro-variant-server"
+main = "worker.js"
+compatibility_date = "2026-02-01"
+
+[[kv_namespaces]]
+binding = "CRO_VARIANTS"
+id = ""
+
+[triggers]
+routes = [
+  "www.yourdomain.com/collections/*",
+  "www.yourdomain.com/products/*",
+  "www.yourdomain.com/pages/*",
+  "www.yourdomain.com/blogs/*",
+]

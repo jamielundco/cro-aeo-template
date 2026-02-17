@@ -1,0 +1,10 @@
+name = "cro-edge-router"
+main = "worker.js"
+compatibility_date = "2026-02-01"
+
+[[kv_namespaces]]
+binding = "CRO_RULES"
+id = ""
+
+[triggers]
+routes = ["www.yourdomain.com/*"]

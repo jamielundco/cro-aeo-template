@@ -1,0 +1,22 @@
+name: Template Setup
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  setup:
+    if: github.run_number == 1
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clean example data
+        run: |
+          rm -rf data/snapshots/example-*
+          rm -rf data/reports/example-*
+      - name: Update README
+        run: |
+          sed -i "s/CRO-AEO System Template/CRO-AEO System/g" README.md
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "chore: initialise from template"

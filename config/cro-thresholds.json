@@ -1,0 +1,14 @@
+{
+  "min_sessions": 50,
+  "high_traffic": 100,
+  "low_atc_rate": 0.01,
+  "target_atc_rate": 0.03,
+  "min_atc_events": 3,
+  "low_checkout_rate": 0.30,
+  "target_checkout_rate": 0.50,
+  "low_ctr_multiplier": 0.5,
+  "min_impressions_for_ctr": 20,
+  "cannibalization_position_drop": 3,
+  "measurement_window_days": 14,
+  "rollback_window_days": 14
+}

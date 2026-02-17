@@ -1,0 +1,15 @@
+{
+  "patterns": [
+    "chatgpt.com",
+    "chat.openai.com",
+    "copilot.microsoft.com",
+    "perplexity.ai",
+    "gemini.google.com",
+    "claude.ai",
+    "you.com",
+    "phind.com",
+    "bing.com/chat",
+    "chat.bing.com"
+  ],
+  "_last_updated": null
+}

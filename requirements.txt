@@ -1,0 +1,17 @@
+# Google APIs
+google-analytics-data>=0.18.0
+google-auth>=2.20.0
+google-api-python-client>=2.90.0
+
+# HTTP
+requests>=2.31.0
+
+# HTML parsing
+beautifulsoup4>=4.12.0
+lxml>=4.9.0
+
+# Data
+pandas>=2.0.0
+
+# Utilities
+python-dateutil>=2.8.0

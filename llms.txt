@@ -1,0 +1,11 @@
+# Site Name
+> Site description goes here.
+
+## Collections
+- [Example Collection](/collections/example): Description of this collection
+
+## Guides
+- [Example Guide](/pages/example-guide): Description of this guide
+
+## Popular Products
+- [Example Product](/products/example): Description of this product

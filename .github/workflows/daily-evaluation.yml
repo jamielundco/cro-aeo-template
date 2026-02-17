@@ -1,0 +1,56 @@
+name: Daily Experiment Evaluation
+
+on:
+  schedule:
+    - cron: '0 8 * * *'  # Daily 08:00 UTC
+  workflow_dispatch:
+
+env:
+  GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID }}
+  GA4_SERVICE_ACCOUNT_JSON: ${{ secrets.GA4_SERVICE_ACCOUNT_JSON }}
+  GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+  GSC_SITE_URL: ${{ secrets.GSC_SITE_URL }}
+  SHOPIFY_STORE_URL: ${{ secrets.SHOPIFY_STORE_URL }}
+  SHOPIFY_ADMIN_API_TOKEN: ${{ secrets.SHOPIFY_ADMIN_API_TOKEN }}
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check for active experiments
+        id: check
+        run: |
+          if [ -f data/experiments/active-experiments.json ]; then
+            ACTIVE=$(python -c "
+          import json, sys
+          with open('data/experiments/active-experiments.json') as f:
+              data = json.load(f)
+          experiments = data if isinstance(data, list) else data.get('experiments', [])
+          active = [e for e in experiments if e.get('status') == 'active']
+          print('true' if active else 'false')
+          ")
+            echo "has_active=${ACTIVE}" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_active=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Evaluate experiments
+        if: steps.check.outputs.has_active == 'true'
+        run: python scripts/evaluate-experiments.py
+
+      - name: Execute rollbacks if needed
+        if: steps.check.outputs.has_active == 'true'
+        run: python scripts/execute-rollback.py
+
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        if: steps.check.outputs.has_active == 'true'
+        with:
+          commit_message: "eval: daily experiment evaluation"
+          file_pattern: "data/experiments/*.json data/reports/*.json"

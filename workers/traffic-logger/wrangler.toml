@@ -1,0 +1,15 @@
+name = "cro-traffic-logger"
+main = "worker.js"
+compatibility_date = "2026-02-01"
+
+[[kv_namespaces]]
+binding = "CRO_TRAFFIC_LOG"
+id = ""
+
+[triggers]
+routes = [
+  "www.yourdomain.com/collections/*",
+  "www.yourdomain.com/products/*",
+  "www.yourdomain.com/pages/*",
+  "www.yourdomain.com/blogs/*",
+]

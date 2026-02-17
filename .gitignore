@@ -1,0 +1,37 @@
+# Credentials (never commit)
+*credentials*.json
+*.pem
+.env
+.env.*
+
+# Large data files (commit summaries, not raw)
+data/traffic/*.json
+data/snapshots/ga4-*.json
+data/snapshots/gsc-*.json
+data/snapshots/bing-*.json
+data/snapshots/bing-ai-*.json
+
+# Keep tracking and analysis (small, important)
+!data/tracking/
+!data/analysis/
+!data/decisions/
+!data/evaluations/
+!data/reports/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
